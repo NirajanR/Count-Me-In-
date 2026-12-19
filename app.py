@@ -13,6 +13,10 @@ age_bands = {
     "45-64": [15, 16, 17, 18, 19, 39, 40, 41, 42, 43],
     "65+":   [20, 21, 22, 23, 24, 25, 44, 45, 46, 47, 48, 49],
 }
+states = {"Massachusetts": "25", "Connecticut": "09", "Maine": "23",
+          "New Hampshire": "33", "Rhode Island": "44", "Vermont": "50"}
+state = st.sidebar.selectbox("State", list(states.keys()))
+fips = states[state]
 band = st.sidebar.selectbox("Age band", list(age_bands.keys()), index=1)
 purchases = st.sidebar.number_input("Purchases per person per year", min_value=0.0, value=52.0)
 price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=2.0)
@@ -27,7 +31,7 @@ w_out = st.sidebar.slider("Weight: outlet access", 0, 100, 25)
 min_segment = st.sidebar.number_input("Minimum people in segment", min_value=0, value=10000, step=1000)
 avg_share = ((start + target) / 2 * ramp + target * (12 - ramp)) / 12
 age_cols = [f"B01001_{n:03d}E" for n in age_bands[band]]
-params = {"get": "NAME,B01003_001E," + ",".join(age_cols), "for": "county:*", "in": "state:25", "key": key}
+params = {"get": "NAME,B01003_001E," + ",".join(age_cols), "for": "county:*", "in": f"state:{fips}", "key": key}
 response = requests.get(url, params=params)
 data = response.json()
 df = pd.DataFrame(data[1:], columns=data[0])
@@ -39,7 +43,7 @@ df["TAM ($)"] = df["Segment"] * purchases * price
 df["SAM ($)"] = df["TAM ($)"] * coverage / 100 * fit / 100
 df["SOM ($)"] = df["SAM ($)"] * avg_share / 100
 def get_estab(naics):
-    p = {"get": "ESTAB", "for": "county:*", "in": "state:25", "NAICS2017": naics, "key": key}
+    p = {"get": "ESTAB", "for": "county:*", "in": f"state:{fips}", "NAICS2017": naics, "key": key}
     r = requests.get("https://api.census.gov/data/2022/cbp", params=p)
     d = r.json()
     out = pd.DataFrame(d[1:], columns=d[0])
@@ -51,6 +55,7 @@ outlets = get_estab("4451").rename(columns={"ESTAB": "Outlets"})
 df = df.merge(comp, on="county", how="left")
 df = df.merge(outlets, on="county", how="left")
 df["Competitors"] = df["Competitors"].fillna(0).astype(int)
+df["Outlets"] = df["Outlets"].fillna(0).astype(int)
 df = df[df["Segment"] >= min_segment]
 df["Comp per 1k"] = df["Competitors"] / df["Population"] * 1000
 df["Outlets per 1k"] = df["Outlets"] / df["Population"] * 1000
@@ -62,7 +67,8 @@ df["Score"] = (w_som * scale(df["SOM ($)"])
                + w_comp * (1 - scale(df["Comp per 1k"]))
                + w_out * scale(df["Outlets per 1k"])) / (w_som + w_comp + w_out) * 100
 df = df.sort_values("Score", ascending=False)
-df["County"] = df["County"].str.replace(", Massachusetts", "")
+df["County"] = df["County"].str.replace(f", {state}", "")
+df["County"] = df["County"].str.replace(" Planning Region", "")
 cols = ["County", "Score", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]
 st.dataframe(
     df[cols].round(0),

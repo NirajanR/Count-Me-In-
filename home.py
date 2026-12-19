@@ -49,6 +49,16 @@ st.markdown(f"""
 .section-title {{color:white; font-size:30px; font-weight:700; margin:90px 0 24px 0; text-align:center;}}
 .hero h1 {{font-size: 72px; margin: 0; padding: 0;}}
 .hero p {{font-size: 22px; max-width: 700px;}}
+@media (max-width: 768px) {{
+  .hero {{padding: 50px 0 10px 0;}}
+  .hero h1 {{font-size: 42px;}}
+  .hero p {{font-size: 18px;}}
+  .pill {{font-size: 11px; margin-top: 20px;}}
+  .cards {{grid-template-columns: 1fr; gap: 16px;}}
+  .card .num {{width: 52px; height: 52px; line-height: 52px; font-size: 26px;}}
+  .card h4 {{font-size: 22px;}}
+  .section-title {{margin-top: 50px;}}
+}}
 </style>
 <video id="bg-video" autoplay muted loop playsinline poster="data:image/jpeg;base64,{img}">
   <source src="data:video/mp4;base64,{vid}" type="video/mp4">

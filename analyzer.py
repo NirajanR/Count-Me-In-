@@ -1,0 +1,102 @@
+
+import streamlit as st
+import requests
+import pandas as pd
+import altair as alt
+st.title("Count Me In")
+st.write("Count the customers, size the market, and find where to launch first in New England.")
+key = st.secrets["CENSUS_API_KEY"]
+url = "https://api.census.gov/data/2023/acs/acs5"
+age_bands = {
+    "18-24": [7, 8, 9, 10, 31, 32, 33, 34],
+    "25-44": [11, 12, 13, 14, 35, 36, 37, 38],
+    "45-64": [15, 16, 17, 18, 19, 39, 40, 41, 42, 43],
+    "65+":   [20, 21, 22, 23, 24, 25, 44, 45, 46, 47, 48, 49],
+}
+states = {"Massachusetts": "25", "Connecticut": "09", "Maine": "23",
+          "New Hampshire": "33", "Rhode Island": "44", "Vermont": "50"}
+st.sidebar.header("1. Market")
+state = st.sidebar.selectbox("State", list(states.keys()))
+fips = states[state]
+band = st.sidebar.selectbox("Age band", list(age_bands.keys()), index=1)
+st.sidebar.header("2. Spending")
+purchases = st.sidebar.number_input("Purchases per person per year", min_value=0.0, value=52.0)
+price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=2.0)
+st.sidebar.header("3. Reach")
+coverage = st.sidebar.slider("Coverage (%)", 0, 100, 60)
+fit = st.sidebar.slider("Product fit (%)", 0, 100, 70)
+st.sidebar.header("4. Market share")
+target = st.sidebar.slider("Target market share (%)", 0.0, 20.0, 4.0, step=0.5)
+ramp = st.sidebar.slider("Months to reach target", 1, 12, 6)
+start = st.sidebar.slider("Starting share (%)", 0.0, 20.0, 0.0, step=0.5)
+st.sidebar.header("5. Ranking")
+w_som = st.sidebar.slider("Weight: SOM", 0, 100, 50)
+w_comp = st.sidebar.slider("Weight: low competition", 0, 100, 25)
+w_out = st.sidebar.slider("Weight: outlet access", 0, 100, 25)
+min_segment = st.sidebar.number_input("Minimum people in segment", min_value=0, value=10000, step=1000)
+if st.sidebar.button("Run analysis", type="primary", use_container_width=True):
+    st.session_state.run = True
+
+if not st.session_state.get("run"):
+    st.info("👈 Set your assumptions in the sidebar, then click **Run analysis**.")
+    st.stop()
+avg_share = ((start + target) / 2 * ramp + target * (12 - ramp)) / 12
+age_cols = [f"B01001_{n:03d}E" for n in age_bands[band]]
+params = {"get": "NAME,B01003_001E," + ",".join(age_cols), "for": "county:*", "in": f"state:{fips}", "key": key}
+response = requests.get(url, params=params)
+data = response.json()
+df = pd.DataFrame(data[1:], columns=data[0])
+df = df.rename(columns={"NAME": "County", "B01003_001E": "Population"})
+df["Population"] = df["Population"].astype(int)
+df[age_cols] = df[age_cols].astype(int)
+df["Segment"] = df[age_cols].sum(axis=1)
+df["TAM ($)"] = df["Segment"] * purchases * price
+df["SAM ($)"] = df["TAM ($)"] * coverage / 100 * fit / 100
+df["SOM ($)"] = df["SAM ($)"] * avg_share / 100
+def get_estab(naics):
+    p = {"get": "ESTAB", "for": "county:*", "in": f"state:{fips}", "NAICS2017": naics, "key": key}
+    r = requests.get("https://api.census.gov/data/2022/cbp", params=p)
+    d = r.json()
+    out = pd.DataFrame(d[1:], columns=d[0])
+    out["ESTAB"] = out["ESTAB"].astype(int)
+    return out[["county", "ESTAB"]]
+
+comp = get_estab("445292").rename(columns={"ESTAB": "Competitors"})
+outlets = get_estab("4451").rename(columns={"ESTAB": "Outlets"})
+df = df.merge(comp, on="county", how="left")
+df = df.merge(outlets, on="county", how="left")
+df["Competitors"] = df["Competitors"].fillna(0).astype(int)
+df["Outlets"] = df["Outlets"].fillna(0).astype(int)
+df = df[df["Segment"] >= min_segment]
+df["Comp per 1k"] = df["Competitors"] / df["Population"] * 1000
+df["Outlets per 1k"] = df["Outlets"] / df["Population"] * 1000
+
+def scale(col):
+    return (col - col.min()) / (col.max() - col.min())
+
+df["Score"] = (w_som * scale(df["SOM ($)"])
+               + w_comp * (1 - scale(df["Comp per 1k"]))
+               + w_out * scale(df["Outlets per 1k"])) / (w_som + w_comp + w_out) * 100
+df = df.sort_values("Score", ascending=False)
+df["County"] = df["County"].str.replace(f", {state}", "")
+df["County"] = df["County"].str.replace(" Planning Region", "")
+best = df.iloc[0]
+st.success(f"Top county: **{best['County']}**, with a score of {best['Score']:.0f} and year-1 SOM of ${best['SOM ($)']:,.0f}")
+
+c1, c2, c3 = st.columns(3)
+c1.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
+c2.metric("Total SAM", f"${df['SAM ($)'].sum():,.0f}")
+c3.metric("Total SOM (year 1)", f"${df['SOM ($)'].sum():,.0f}")
+cols = ["County", "Score", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]
+config = {c: st.column_config.NumberColumn(format="localized") for c in cols[1:]}
+config["County"] = st.column_config.TextColumn(width="medium")
+st.dataframe(df[cols].round(0), hide_index=True, column_config=config)
+st.caption("Competitors = candy stores (NAICS 445292), outlets = grocery stores (NAICS 4451), from Census County Business Patterns 2022. "
+           "The Census hides store counts in some counties for privacy, and those show as 0.")
+st.subheader("County ranking")
+chart = alt.Chart(df).mark_bar().encode(
+    x="Score",
+    y=alt.Y("County", sort="-x"),
+    color=alt.Color("Score", scale=alt.Scale(scheme="blues"), legend=None),
+)
+st.altair_chart(chart, use_container_width=True)

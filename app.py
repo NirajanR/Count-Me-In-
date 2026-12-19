@@ -13,6 +13,8 @@ age_bands = {
     "65+":   [20, 21, 22, 23, 24, 25, 44, 45, 46, 47, 48, 49],
 }
 band = st.sidebar.selectbox("Age band", list(age_bands.keys()), index=1)
+purchases = st.sidebar.number_input("Purchases per person per year", min_value=0.0, value=52.0)
+price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=2.0)
 age_cols = [f"B01001_{n:03d}E" for n in age_bands[band]]
 params = {"get": "NAME,B01003_001E," + ",".join(age_cols), "for": "county:*", "in": "state:25", "key": key}
 response = requests.get(url, params=params)
@@ -22,8 +24,9 @@ df = df.rename(columns={"NAME": "County", "B01003_001E": "Population"})
 df["Population"] = df["Population"].astype(int)
 df[age_cols] = df[age_cols].astype(int)
 df["Segment"] = df[age_cols].sum(axis=1)
+df["TAM ($)"] = df["Segment"] * purchases * price
 df = df.sort_values("Population", ascending=False)
 df["County"] = df["County"].str.replace(", Massachusetts", "")
-st.dataframe(df[["County", "Population", "Segment"]], hide_index=True)
-
+st.dataframe(df[["County", "Population", "Segment", "TAM ($)"]], hide_index=True)
+st.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
 

@@ -63,7 +63,14 @@ df["Score"] = (w_som * scale(df["SOM ($)"])
                + w_out * scale(df["Outlets per 1k"])) / (w_som + w_comp + w_out) * 100
 df = df.sort_values("Score", ascending=False)
 df["County"] = df["County"].str.replace(", Massachusetts", "")
-st.dataframe(df[["County", "Score", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]], hide_index=True)
+cols = ["County", "Score", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]
+st.dataframe(
+    df[cols].round(0),
+    hide_index=True,
+    column_config={c: st.column_config.NumberColumn(format="localized") for c in cols[1:]},
+)
+st.caption("Competitors = candy stores (NAICS 445292), outlets = grocery stores (NAICS 4451), from Census County Business Patterns 2022. "
+           "The Census hides store counts in some counties for privacy, and those show as 0.")
 st.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
 st.metric("Total SAM", f"${df['SAM ($)'].sum():,.0f}")
 st.metric("Total SOM (year 1)", f"${df['SOM ($)'].sum():,.0f}")

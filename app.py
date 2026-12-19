@@ -33,9 +33,22 @@ df["Segment"] = df[age_cols].sum(axis=1)
 df["TAM ($)"] = df["Segment"] * purchases * price
 df["SAM ($)"] = df["TAM ($)"] * coverage / 100 * fit / 100
 df["SOM ($)"] = df["SAM ($)"] * avg_share / 100
+def get_estab(naics):
+    p = {"get": "ESTAB", "for": "county:*", "in": "state:25", "NAICS2017": naics, "key": key}
+    r = requests.get("https://api.census.gov/data/2022/cbp", params=p)
+    d = r.json()
+    out = pd.DataFrame(d[1:], columns=d[0])
+    out["ESTAB"] = out["ESTAB"].astype(int)
+    return out[["county", "ESTAB"]]
+
+comp = get_estab("445292").rename(columns={"ESTAB": "Competitors"})
+outlets = get_estab("4451").rename(columns={"ESTAB": "Outlets"})
+df = df.merge(comp, on="county", how="left")
+df = df.merge(outlets, on="county", how="left")
+df["Competitors"] = df["Competitors"].fillna(0).astype(int)
 df = df.sort_values("Population", ascending=False)
 df["County"] = df["County"].str.replace(", Massachusetts", "")
-st.dataframe(df[["County", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)"]], hide_index=True)
+st.dataframe(df[["County", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]], hide_index=True)
 st.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
 st.metric("Total SAM", f"${df['SAM ($)'].sum():,.0f}")
 st.metric("Total SOM (year 1)", f"${df['SOM ($)'].sum():,.0f}")

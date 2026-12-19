@@ -2,6 +2,7 @@
 import streamlit as st
 import requests
 import pandas as pd
+import altair as alt
 st.title("Market Size App")
 st.write("Size any consumer segment in New England.")
 key = st.secrets["CENSUS_API_KEY"]
@@ -66,4 +67,10 @@ st.dataframe(df[["County", "Score", "Population", "Segment", "TAM ($)", "SAM ($)
 st.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
 st.metric("Total SAM", f"${df['SAM ($)'].sum():,.0f}")
 st.metric("Total SOM (year 1)", f"${df['SOM ($)'].sum():,.0f}")
+st.subheader("County ranking")
+chart = alt.Chart(df).mark_bar().encode(
+    x="Score",
+    y=alt.Y("County", sort="-x"),
+)
+st.altair_chart(chart, use_container_width=True)
 

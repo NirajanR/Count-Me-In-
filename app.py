@@ -20,6 +20,9 @@ fit = st.sidebar.slider("Product fit (%)", 0, 100, 70)
 target = st.sidebar.slider("Target market share (%)", 0.0, 20.0, 4.0, step=0.5)
 ramp = st.sidebar.slider("Months to reach target", 1, 12, 6)
 start = st.sidebar.slider("Starting share (%)", 0.0, 20.0, 0.0, step=0.5)
+w_som = st.sidebar.slider("Weight: SOM", 0, 100, 50)
+w_comp = st.sidebar.slider("Weight: low competition", 0, 100, 25)
+w_out = st.sidebar.slider("Weight: outlet access", 0, 100, 25)
 avg_share = ((start + target) / 2 * ramp + target * (12 - ramp)) / 12
 age_cols = [f"B01001_{n:03d}E" for n in age_bands[band]]
 params = {"get": "NAME,B01003_001E," + ",".join(age_cols), "for": "county:*", "in": "state:25", "key": key}
@@ -46,9 +49,18 @@ outlets = get_estab("4451").rename(columns={"ESTAB": "Outlets"})
 df = df.merge(comp, on="county", how="left")
 df = df.merge(outlets, on="county", how="left")
 df["Competitors"] = df["Competitors"].fillna(0).astype(int)
-df = df.sort_values("Population", ascending=False)
+df["Comp per 1k"] = df["Competitors"] / df["Population"] * 1000
+df["Outlets per 1k"] = df["Outlets"] / df["Population"] * 1000
+
+def scale(col):
+    return (col - col.min()) / (col.max() - col.min())
+
+df["Score"] = (w_som * scale(df["SOM ($)"])
+               + w_comp * (1 - scale(df["Comp per 1k"]))
+               + w_out * scale(df["Outlets per 1k"])) / (w_som + w_comp + w_out) * 100
+df = df.sort_values("Score", ascending=False)
 df["County"] = df["County"].str.replace(", Massachusetts", "")
-st.dataframe(df[["County", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]], hide_index=True)
+st.dataframe(df[["County", "Score", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]], hide_index=True)
 st.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
 st.metric("Total SAM", f"${df['SAM ($)'].sum():,.0f}")
 st.metric("Total SOM (year 1)", f"${df['SOM ($)'].sum():,.0f}")

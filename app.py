@@ -3,9 +3,9 @@ import streamlit as st
 import requests
 import pandas as pd
 import altair as alt
-st.set_page_config(page_title="Market Size App", page_icon="🍫", layout="wide")
-st.title("Market Size App")
-st.write("Size any consumer segment in New England.")
+st.set_page_config(page_title="Count Me In", page_icon="🎯", layout="wide")
+st.title("Count Me In")
+st.write("Count the customers, size the market, and find where to launch first in New England.")
 key = st.secrets["CENSUS_API_KEY"]
 url = "https://api.census.gov/data/2023/acs/acs5"
 age_bands = {

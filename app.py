@@ -3,6 +3,7 @@ import streamlit as st
 import requests
 import pandas as pd
 import altair as alt
+st.set_page_config(page_title="Market Size App", page_icon="🍫", layout="wide")
 st.title("Market Size App")
 st.write("Size any consumer segment in New England.")
 key = st.secrets["CENSUS_API_KEY"]
@@ -15,16 +16,21 @@ age_bands = {
 }
 states = {"Massachusetts": "25", "Connecticut": "09", "Maine": "23",
           "New Hampshire": "33", "Rhode Island": "44", "Vermont": "50"}
+st.sidebar.header("1. Market")
 state = st.sidebar.selectbox("State", list(states.keys()))
 fips = states[state]
 band = st.sidebar.selectbox("Age band", list(age_bands.keys()), index=1)
+st.sidebar.header("2. Spending")
 purchases = st.sidebar.number_input("Purchases per person per year", min_value=0.0, value=52.0)
 price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=2.0)
+st.sidebar.header("3. Reach")
 coverage = st.sidebar.slider("Coverage (%)", 0, 100, 60)
 fit = st.sidebar.slider("Product fit (%)", 0, 100, 70)
+st.sidebar.header("4. Market share")
 target = st.sidebar.slider("Target market share (%)", 0.0, 20.0, 4.0, step=0.5)
 ramp = st.sidebar.slider("Months to reach target", 1, 12, 6)
 start = st.sidebar.slider("Starting share (%)", 0.0, 20.0, 0.0, step=0.5)
+st.sidebar.header("5. Ranking")
 w_som = st.sidebar.slider("Weight: SOM", 0, 100, 50)
 w_comp = st.sidebar.slider("Weight: low competition", 0, 100, 25)
 w_out = st.sidebar.slider("Weight: outlet access", 0, 100, 25)
@@ -69,15 +75,19 @@ df["Score"] = (w_som * scale(df["SOM ($)"])
 df = df.sort_values("Score", ascending=False)
 df["County"] = df["County"].str.replace(f", {state}", "")
 df["County"] = df["County"].str.replace(" Planning Region", "")
+best = df.iloc[0]
+st.success(f"Top county: **{best['County']}**, with a score of {best['Score']:.0f} and year-1 SOM of ${best['SOM ($)']:,.0f}")
+
+c1, c2, c3 = st.columns(3)
+c1.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
+c2.metric("Total SAM", f"${df['SAM ($)'].sum():,.0f}")
+c3.metric("Total SOM (year 1)", f"${df['SOM ($)'].sum():,.0f}")
 cols = ["County", "Score", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]
 config = {c: st.column_config.NumberColumn(format="localized") for c in cols[1:]}
 config["County"] = st.column_config.TextColumn(width="medium")
 st.dataframe(df[cols].round(0), hide_index=True, column_config=config)
 st.caption("Competitors = candy stores (NAICS 445292), outlets = grocery stores (NAICS 4451), from Census County Business Patterns 2022. "
            "The Census hides store counts in some counties for privacy, and those show as 0.")
-st.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
-st.metric("Total SAM", f"${df['SAM ($)'].sum():,.0f}")
-st.metric("Total SOM (year 1)", f"${df['SOM ($)'].sum():,.0f}")
 st.subheader("County ranking")
 chart = alt.Chart(df).mark_bar().encode(
     x="Score",

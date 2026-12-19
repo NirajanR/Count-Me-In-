@@ -17,6 +17,10 @@ purchases = st.sidebar.number_input("Purchases per person per year", min_value=0
 price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=2.0)
 coverage = st.sidebar.slider("Coverage (%)", 0, 100, 60)
 fit = st.sidebar.slider("Product fit (%)", 0, 100, 70)
+target = st.sidebar.slider("Target market share (%)", 0.0, 20.0, 4.0, step=0.5)
+ramp = st.sidebar.slider("Months to reach target", 1, 12, 6)
+start = st.sidebar.slider("Starting share (%)", 0.0, 20.0, 0.0, step=0.5)
+avg_share = ((start + target) / 2 * ramp + target * (12 - ramp)) / 12
 age_cols = [f"B01001_{n:03d}E" for n in age_bands[band]]
 params = {"get": "NAME,B01003_001E," + ",".join(age_cols), "for": "county:*", "in": "state:25", "key": key}
 response = requests.get(url, params=params)
@@ -28,9 +32,11 @@ df[age_cols] = df[age_cols].astype(int)
 df["Segment"] = df[age_cols].sum(axis=1)
 df["TAM ($)"] = df["Segment"] * purchases * price
 df["SAM ($)"] = df["TAM ($)"] * coverage / 100 * fit / 100
+df["SOM ($)"] = df["SAM ($)"] * avg_share / 100
 df = df.sort_values("Population", ascending=False)
 df["County"] = df["County"].str.replace(", Massachusetts", "")
-st.dataframe(df[["County", "Population", "Segment", "TAM ($)", "SAM ($)"]], hide_index=True)
+st.dataframe(df[["County", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)"]], hide_index=True)
 st.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
 st.metric("Total SAM", f"${df['SAM ($)'].sum():,.0f}")
+st.metric("Total SOM (year 1)", f"${df['SOM ($)'].sum():,.0f}")
 

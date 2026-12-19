@@ -92,6 +92,6 @@ st.subheader("County ranking")
 chart = alt.Chart(df).mark_bar().encode(
     x="Score",
     y=alt.Y("County", sort="-x"),
+    color=alt.Color("Score", scale=alt.Scale(scheme="blues"), legend=None),
 )
 st.altair_chart(chart, use_container_width=True)
-

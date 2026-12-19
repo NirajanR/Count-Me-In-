@@ -70,11 +70,9 @@ df = df.sort_values("Score", ascending=False)
 df["County"] = df["County"].str.replace(f", {state}", "")
 df["County"] = df["County"].str.replace(" Planning Region", "")
 cols = ["County", "Score", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]
-st.dataframe(
-    df[cols].round(0),
-    hide_index=True,
-    column_config={c: st.column_config.NumberColumn(format="localized") for c in cols[1:]},
-)
+config = {c: st.column_config.NumberColumn(format="localized") for c in cols[1:]}
+config["County"] = st.column_config.TextColumn(width="medium")
+st.dataframe(df[cols].round(0), hide_index=True, column_config=config)
 st.caption("Competitors = candy stores (NAICS 445292), outlets = grocery stores (NAICS 4451), from Census County Business Patterns 2022. "
            "The Census hides store counts in some counties for privacy, and those show as 0.")
 st.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")

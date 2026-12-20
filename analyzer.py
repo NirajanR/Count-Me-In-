@@ -1,4 +1,3 @@
-
 import streamlit as st
 import requests
 import pandas as pd
@@ -43,18 +42,34 @@ age_bands = {
     "45-64": [15, 16, 17, 18, 19, 39, 40, 41, 42, 43],
     "65+":   [20, 21, 22, 23, 24, 25, 44, 45, 46, 47, 48, 49],
 }
+# Household table B19037: each age group has a block of 16 income columns.
+# hh_base = column just before each block; income_bands = which of the 16 to add up.
+hh_base = {"18-24": 2, "25-44": 19, "45-64": 36, "65+": 53}
+income_bands = {
+    "All incomes": range(1, 17),
+    "Under $50k": range(1, 10),
+    "$50k-$100k": range(10, 13),
+    "$100k-$150k": range(13, 15),
+    "$150k+": range(15, 17),
+}
 states = {"Massachusetts": "25", "Connecticut": "09", "Maine": "23",
           "New Hampshire": "33", "Rhode Island": "44", "Vermont": "50"}
+
 st.sidebar.header("1. Market")
 state = st.sidebar.selectbox("State", list(states.keys()),
     help="The New England state to analyze. Results are shown county by county (planning regions in Connecticut).")
 fips = states[state]
 band = st.sidebar.selectbox("Age band", list(age_bands.keys()), index=1,
     help="Who your customers are. Only people in this age group are counted. Chocolate: most bands work. Car: 25-44 and 45-64 buy the most.")
+unit = st.sidebar.radio("Count by", ["Person", "Household"], horizontal=True,
+    help="Person: every individual in the age band. Household: homes where the head of household is in the age band, which lets you filter by income. Use Household for shared purchases like cars, furniture or groceries.")
+if unit == "Household":
+    income = st.sidebar.selectbox("Household income", list(income_bands.keys()),
+        help="Yearly income of the whole household. Chocolate: All incomes. New car: $100k+ households buy most new cars. (For households, 18-24 means head of household under 25.)")
 
 st.sidebar.header("2. Spending")
-purchases = st.sidebar.number_input("Purchases per person per year", min_value=0.0, value=52.0,
-    help="How often one person buys. Chocolate bar: ~52 (weekly). Coffee: ~200. New car: ~0.06 (once every 15+ years).")
+purchases = st.sidebar.number_input(f"Purchases per {unit.lower()} per year", min_value=0.0, value=52.0,
+    help="How often one person or household buys. Chocolate bar: ~52 per person. New car: ~0.06 per person, or ~0.13 per household.")
 price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=2.0,
     help="Average price paid each time. Chocolate bar: ~$2. Coffee: ~$4. New car: ~$48,000. Used car: ~$26,000.")
 
@@ -79,8 +94,8 @@ w_comp = st.sidebar.slider("Weight: low competition", 0, 100, 25,
     help="How much fewer competitors per 1,000 people counts. Higher = favour less crowded counties.")
 w_out = st.sidebar.slider("Weight: outlet access", 0, 100, 25,
     help="How much more stores per 1,000 people counts. Higher = favour counties where your product is easy to stock.")
-min_segment = st.sidebar.number_input("Minimum people in segment", min_value=0, value=10000, step=1000,
-    help="Counties with fewer people than this are dropped, so tiny counties don't top the ranking on per-person numbers alone.")
+min_segment = st.sidebar.number_input(f"Minimum {unit.lower()}s in segment", min_value=0, value=10000, step=1000,
+    help="Counties with fewer than this are dropped, so tiny counties don't top the ranking on per-person numbers alone.")
 
 if st.sidebar.button("Run analysis", type="primary", width="stretch",
     help="Calculates results using your current settings. After the first run, changes update automatically."):
@@ -90,7 +105,10 @@ if not st.session_state.get("run"):
     st.info("👈 Set your assumptions in the sidebar, then click **Run analysis**.")
     st.stop()
 avg_share = ((start + target) / 2 * ramp + target * (12 - ramp)) / 12
-age_cols = [f"B01001_{n:03d}E" for n in age_bands[band]]
+if unit == "Person":
+    age_cols = [f"B01001_{n:03d}E" for n in age_bands[band]]
+else:
+    age_cols = [f"B19037_{hh_base[band] + i:03d}E" for i in income_bands[income]]
 params = {"get": "NAME,B01003_001E," + ",".join(age_cols), "for": "county:*", "in": f"state:{fips}", "key": key}
 response = requests.get(url, params=params)
 data = response.json()
@@ -136,7 +154,9 @@ c1, c2, c3 = st.columns(3)
 c1.metric("Total TAM", f"${df['TAM ($)'].sum():,.0f}")
 c2.metric("Total SAM", f"${df['SAM ($)'].sum():,.0f}")
 c3.metric("Total SOM (year 1)", f"${df['SOM ($)'].sum():,.0f}")
-cols = ["County", "Score", "Population", "Segment", "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]
+seg_label = "Segment (people)" if unit == "Person" else "Segment (households)"
+df = df.rename(columns={"Segment": seg_label})
+cols = ["County", "Score", "Population", seg_label, "TAM ($)", "SAM ($)", "SOM ($)", "Competitors", "Outlets"]
 config = {c: st.column_config.NumberColumn(format="localized") for c in cols[1:]}
 config["County"] = st.column_config.TextColumn(width="medium")
 st.dataframe(df[cols].round(0), hide_index=True, column_config=config)

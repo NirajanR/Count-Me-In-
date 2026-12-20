@@ -3,8 +3,38 @@ import streamlit as st
 import requests
 import pandas as pd
 import altair as alt
-st.title("Count Me In")
-st.write("Count the customers, size the market, and find where to launch first in New England.")
+st.markdown("""
+<style>
+[data-testid="stMainBlockContainer"] {max-width: 1200px; padding-top: 3rem;}
+.page-head {
+  background: linear-gradient(120deg, #0B2545, #1F4E79);
+  border-radius: 18px; padding: 34px 40px; margin-bottom: 24px;
+}
+.page-head .pill {
+  display:inline-block; background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.35);
+  color:white; padding:4px 12px; border-radius:999px; font-size:12px; letter-spacing:0.5px;
+}
+.page-head h1 {color:white; font-size:40px; margin:10px 0 4px 0; padding:0;}
+.page-head p {color:rgba(255,255,255,0.85); font-size:17px; margin:0;}
+[data-testid="stMetric"] {
+  background: white; border: 1px solid #E3E8EF; border-left: 6px solid #1F4E79;
+  border-radius: 14px; padding: 18px 22px; box-shadow: 0 4px 14px rgba(11,37,69,0.08);
+}
+[data-testid="stMetricLabel"] p {color:#5A6B7D; font-size:15px; font-weight:600;}
+[data-testid="stMetricValue"] {color:#0B2545; font-weight:800;}
+[data-testid="stAlert"] {border-radius: 14px;}
+h3 {color:#0B2545;}
+@media (max-width: 768px) {
+  .page-head {padding: 24px;}
+  .page-head h1 {font-size: 30px;}
+}
+</style>
+<div class="page-head">
+  <span class="pill">ANALYZER</span>
+  <h1>Size your market</h1>
+  <p>Set your assumptions in the sidebar, then click Run analysis.</p>
+</div>
+""", unsafe_allow_html=True)
 key = st.secrets["CENSUS_API_KEY"]
 url = "https://api.census.gov/data/2023/acs/acs5"
 age_bands = {

@@ -25,6 +25,9 @@ st.markdown("""
 [data-testid="stMetricValue"] {color:#0B2545; font-weight:800;}
 [data-testid="stAlert"] {border-radius: 14px;}
 h3 {color:#0B2545;}
+@media (min-width: 641px) {
+  [data-testid="stElementContainer"]:has(iframe), .element-container:has(iframe) {display:none;}
+}
 @keyframes slideUp {from {opacity:0; transform:translateY(30px);} to {opacity:1; transform:none;}}
 [data-testid="stAlertContainer"], [data-testid="stMetric"], [data-testid="stDataFrame"],
 [data-testid="stVegaLiteChart"], [data-testid="stHeading"] {animation: slideUp 0.6s ease-out both;}
@@ -128,7 +131,7 @@ w_comp = st.sidebar.slider("Weight: low competition", 0, 100, 25,
     help="How much fewer competitors per 1,000 people counts. Higher = favour less crowded counties.")
 w_out = st.sidebar.slider("Weight: outlet access", 0, 100, 25,
     help="How much more stores per 1,000 people counts. Higher = favour counties where your product is easy to stock.")
-min_segment = st.sidebar.number_input(f"Minimum {unit.lower()}s in segment", min_value=0, value=10000, step=1000,
+min_segment = st.sidebar.number_input("Minimum people in segment" if unit == "Person" else "Minimum households in segment", min_value=0, value=10000, step=1000,
     help="Counties with fewer than this are dropped, so tiny counties don't top the ranking on per-person numbers alone.")
  
 comp_code, out_code = pre["comp"], pre["out"]
@@ -174,7 +177,8 @@ if st.session_state.pop("hide_sidebar", False):
     </script>
     """, height=0)
 avg_share = ((start + target) / 2 * ramp + target * (12 - ramp)) / 12
-status = st.status("Counting your customers...", expanded=False)
+status_box = st.empty()
+status = status_box.status("Counting your customers...", expanded=False)
 if unit == "Person":
     age_cols = [f"B01001_{n:03d}E" for n in age_bands[band]]
 else:
@@ -221,7 +225,7 @@ df["Score"] = (w_som * scale(df["SOM ($)"])
 df = df.sort_values("Score", ascending=False)
 df["County"] = df["County"].str.replace(f", {state}", "")
 df["County"] = df["County"].str.replace(" Planning Region", "")
-status.update(label="Analysis complete", state="complete")
+status_box.empty()  # progress box disappears once results are ready
 best = df.iloc[0]
 st.success(f"Top county: **{best['County']}**, with a score of {best['Score']:.0f} and year-1 SOM of ${best['SOM ($)']:,.0f}")
  
@@ -246,4 +250,3 @@ chart = alt.Chart(df).mark_bar().encode(
     color=alt.Color("Score", scale=alt.Scale(scheme="blues"), legend=None),
 )
 st.altair_chart(chart, width="stretch")
- 

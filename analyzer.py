@@ -46,25 +46,44 @@ age_bands = {
 states = {"Massachusetts": "25", "Connecticut": "09", "Maine": "23",
           "New Hampshire": "33", "Rhode Island": "44", "Vermont": "50"}
 st.sidebar.header("1. Market")
-state = st.sidebar.selectbox("State", list(states.keys()))
+state = st.sidebar.selectbox("State", list(states.keys()),
+    help="The New England state to analyze. Results are shown county by county (planning regions in Connecticut).")
 fips = states[state]
-band = st.sidebar.selectbox("Age band", list(age_bands.keys()), index=1)
+band = st.sidebar.selectbox("Age band", list(age_bands.keys()), index=1,
+    help="Who your customers are. Only people in this age group are counted. Chocolate: most bands work. Car: 25-44 and 45-64 buy the most.")
+
 st.sidebar.header("2. Spending")
-purchases = st.sidebar.number_input("Purchases per person per year", min_value=0.0, value=52.0)
-price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=2.0)
+purchases = st.sidebar.number_input("Purchases per person per year", min_value=0.0, value=52.0,
+    help="How often one person buys. Chocolate bar: ~52 (weekly). Coffee: ~200. New car: ~0.06 (once every 15+ years).")
+price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=2.0,
+    help="Average price paid each time. Chocolate bar: ~$2. Coffee: ~$4. New car: ~$48,000. Used car: ~$26,000.")
+
 st.sidebar.header("3. Reach")
-coverage = st.sidebar.slider("Coverage (%)", 0, 100, 60)
-fit = st.sidebar.slider("Product fit (%)", 0, 100, 70)
+coverage = st.sidebar.slider("Coverage (%)", 0, 100, 60,
+    help="Share of the segment you can actually reach through stores, delivery or dealers. Chocolate: ~80%, sold almost everywhere. Car: ~30%, buyers need a dealer nearby.")
+fit = st.sidebar.slider("Product fit (%)", 0, 100, 70,
+    help="Share of the reachable segment who would realistically buy this kind of product. Chocolate: ~90%, almost everyone eats it. Car: ~40%, many already own one or don't drive.")
+
 st.sidebar.header("4. Market share")
-target = st.sidebar.slider("Target market share (%)", 0.0, 20.0, 4.0, step=0.5)
-ramp = st.sidebar.slider("Months to reach target", 1, 12, 6)
-start = st.sidebar.slider("Starting share (%)", 0.0, 20.0, 0.0, step=0.5)
+target = st.sidebar.slider("Target market share (%)", 0.0, 20.0, 4.0, step=0.5,
+    help="Share of SAM you aim to win once established. New chocolate brand: 1-5%. New car brand: under 1%.")
+ramp = st.sidebar.slider("Months to reach target", 1, 12, 6,
+    help="How long it takes to grow from your starting share to your target. Share rises evenly over these months, then holds.")
+start = st.sidebar.slider("Starting share (%)", 0.0, 20.0, 0.0, step=0.5,
+    help="Your share on day one. Use 0 for a brand-new product, or higher if you already sell in this market.")
+
 st.sidebar.header("5. Ranking")
-w_som = st.sidebar.slider("Weight: SOM", 0, 100, 50)
-w_comp = st.sidebar.slider("Weight: low competition", 0, 100, 25)
-w_out = st.sidebar.slider("Weight: outlet access", 0, 100, 25)
-min_segment = st.sidebar.number_input("Minimum people in segment", min_value=0, value=10000, step=1000)
-if st.sidebar.button("Run analysis", type="primary", use_container_width=True):
+w_som = st.sidebar.slider("Weight: SOM", 0, 100, 50,
+    help="How much a county's year-1 revenue counts toward its score. Higher = favour bigger markets.")
+w_comp = st.sidebar.slider("Weight: low competition", 0, 100, 25,
+    help="How much fewer competitors per 1,000 people counts. Higher = favour less crowded counties.")
+w_out = st.sidebar.slider("Weight: outlet access", 0, 100, 25,
+    help="How much more stores per 1,000 people counts. Higher = favour counties where your product is easy to stock.")
+min_segment = st.sidebar.number_input("Minimum people in segment", min_value=0, value=10000, step=1000,
+    help="Counties with fewer people than this are dropped, so tiny counties don't top the ranking on per-person numbers alone.")
+
+if st.sidebar.button("Run analysis", type="primary", width="stretch",
+    help="Calculates results using your current settings. After the first run, changes update automatically."):
     st.session_state.run = True
 
 if not st.session_state.get("run"):

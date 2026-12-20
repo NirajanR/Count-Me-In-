@@ -3,6 +3,7 @@ import requests
 import pandas as pd
 import altair as alt
 import streamlit.components.v1 as components
+st.page_link("home.py", label="Back to Home", icon="🏠")
 st.markdown("""
 <style>
 [data-testid="stMainBlockContainer"] {max-width: 1200px; padding-top: 3rem;}
@@ -117,6 +118,7 @@ min_segment = st.sidebar.number_input(f"Minimum {unit.lower()}s in segment", min
 if st.sidebar.button("Run analysis", type="primary", width="stretch",
     help="Calculates results using your current settings. After the first run, changes update automatically."):
     st.session_state.run = True
+    st.session_state.hide_sidebar = True
  
 # Mobile only: a button that opens the hidden sidebar
 components.html("""
@@ -137,6 +139,16 @@ components.html("""
 if not st.session_state.get("run"):
     st.info("👈 Set your assumptions in the sidebar, then click **Run analysis**.")
     st.stop()
+# Fold the sidebar away right after Run analysis is clicked
+if st.session_state.pop("hide_sidebar", False):
+    components.html("""
+    <script>
+      const d = window.parent.document;
+      const b = d.querySelector('[data-testid=stSidebarCollapseButton] button')
+             || d.querySelector('[data-testid=stSidebar] button[kind=header]');
+      if (b) b.click();
+    </script>
+    """, height=0)
 avg_share = ((start + target) / 2 * ramp + target * (12 - ramp)) / 12
 status = st.status("Counting your customers...", expanded=False)
 if unit == "Person":

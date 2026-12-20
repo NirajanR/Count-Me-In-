@@ -1,7 +1,8 @@
-import streamlit as st
+mport streamlit as st
 import requests
 import pandas as pd
 import altair as alt
+import streamlit.components.v1 as components
 st.markdown("""
 <style>
 [data-testid="stMainBlockContainer"] {max-width: 1200px; padding-top: 3rem;}
@@ -23,9 +24,25 @@ st.markdown("""
 [data-testid="stMetricValue"] {color:#0B2545; font-weight:800;}
 [data-testid="stAlert"] {border-radius: 14px;}
 h3 {color:#0B2545;}
+@keyframes slideUp {from {opacity:0; transform:translateY(30px);} to {opacity:1; transform:none;}}
+[data-testid="stAlertContainer"], [data-testid="stMetric"], [data-testid="stDataFrame"],
+[data-testid="stVegaLiteChart"], [data-testid="stHeading"] {animation: slideUp 0.6s ease-out both;}
+[data-testid="column"]:nth-child(1) [data-testid="stMetric"], [data-testid="stColumn"]:nth-child(1) [data-testid="stMetric"] {animation-delay: 0.15s;}
+[data-testid="column"]:nth-child(2) [data-testid="stMetric"], [data-testid="stColumn"]:nth-child(2) [data-testid="stMetric"] {animation-delay: 0.30s;}
+[data-testid="column"]:nth-child(3) [data-testid="stMetric"], [data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"] {animation-delay: 0.45s;}
+[data-testid="stDataFrame"] {animation-delay: 0.6s;}
+[data-testid="stVegaLiteChart"] {animation-delay: 0.8s;}
 @media (max-width: 768px) {
-  .page-head {padding: 24px;}
-  .page-head h1 {font-size: 30px;}
+  [data-testid="stMainBlockContainer"] {padding: 4.5rem 1rem 2rem 1rem;}
+  .page-head {padding: 22px 20px; border-radius: 14px; margin-bottom: 16px;}
+  .page-head h1 {font-size: 28px;}
+  .page-head p {font-size: 15px;}
+  [data-testid="stMetric"] {padding: 14px 16px; margin-bottom: 4px;}
+  [data-testid="stMetricValue"] {font-size: 26px !important;}
+  [data-testid="stMetricLabel"] p {font-size: 13px;}
+  [data-testid="stAlert"] p {font-size: 14px;}
+  [data-testid="stDataFrame"] {font-size: 13px;}
+  h3 {font-size: 22px;}
 }
 </style>
 <div class="page-head">
@@ -101,10 +118,27 @@ if st.sidebar.button("Run analysis", type="primary", width="stretch",
     help="Calculates results using your current settings. After the first run, changes update automatically."):
     st.session_state.run = True
 
+# Mobile only: a button that opens the hidden sidebar
+components.html("""
+<style>
+  body {margin:0; font-family:"Source Sans Pro",sans-serif;}
+  button {display:none; width:100%; padding:14px; border:none; border-radius:12px;
+          background:#1F4E79; color:white; font-size:17px; font-weight:600;}
+  @media (max-width: 640px) { button {display:block;} }
+</style>
+<button onclick="
+  const d = window.parent.document;
+  const b = d.querySelector('[data-testid=stExpandSidebarButton]')
+         || d.querySelector('[data-testid=stSidebarCollapsedControl] button');
+  if (b) b.click();
+">⚙️ Set assumptions</button>
+""", height=56)
+
 if not st.session_state.get("run"):
     st.info("👈 Set your assumptions in the sidebar, then click **Run analysis**.")
     st.stop()
 avg_share = ((start + target) / 2 * ramp + target * (12 - ramp)) / 12
+status = st.status("Counting your customers...", expanded=False)
 if unit == "Person":
     age_cols = [f"B01001_{n:03d}E" for n in age_bands[band]]
 else:
@@ -120,6 +154,7 @@ df["Segment"] = df[age_cols].sum(axis=1)
 df["TAM ($)"] = df["Segment"] * purchases * price
 df["SAM ($)"] = df["TAM ($)"] * coverage / 100 * fit / 100
 df["SOM ($)"] = df["SAM ($)"] * avg_share / 100
+status.update(label="Checking competitors and stores...")
 def get_estab(naics):
     p = {"get": "ESTAB", "for": "county:*", "in": f"state:{fips}", "NAICS2017": naics, "key": key}
     r = requests.get("https://api.census.gov/data/2022/cbp", params=p)
@@ -138,6 +173,7 @@ df = df[df["Segment"] >= min_segment]
 df["Comp per 1k"] = df["Competitors"] / df["Population"] * 1000
 df["Outlets per 1k"] = df["Outlets"] / df["Population"] * 1000
 
+status.update(label="Ranking counties...")
 def scale(col):
     return (col - col.min()) / (col.max() - col.min())
 
@@ -147,6 +183,7 @@ df["Score"] = (w_som * scale(df["SOM ($)"])
 df = df.sort_values("Score", ascending=False)
 df["County"] = df["County"].str.replace(f", {state}", "")
 df["County"] = df["County"].str.replace(" Planning Region", "")
+status.update(label="Analysis complete", state="complete")
 best = df.iloc[0]
 st.success(f"Top county: **{best['County']}**, with a score of {best['Score']:.0f} and year-1 SOM of ${best['SOM ($)']:,.0f}")
 
@@ -162,10 +199,12 @@ config["County"] = st.column_config.TextColumn(width="medium")
 st.dataframe(df[cols].round(0), hide_index=True, column_config=config)
 st.caption("Competitors = candy stores (NAICS 445292), outlets = grocery stores (NAICS 4451), from Census County Business Patterns 2022. "
            "The Census hides store counts in some counties for privacy, and those show as 0.")
+st.download_button("⬇️ Download results (CSV)", df[cols].round(0).to_csv(index=False),
+                   file_name=f"count_me_in_{state.lower().replace(' ', '_')}.csv", mime="text/csv")
 st.subheader("County ranking")
 chart = alt.Chart(df).mark_bar().encode(
     x="Score",
     y=alt.Y("County", sort="-x"),
     color=alt.Color("Score", scale=alt.Scale(scheme="blues"), legend=None),
 )
-st.altair_chart(chart, use_container_width=True)
+st.altair_chart(chart, width="stretch")

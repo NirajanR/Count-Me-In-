@@ -1,38 +1,50 @@
-# 🎯 Count Me In
+🎯 Count Me In
+Find where to launch first in New England. Count Me In sizes a consumer market county by county using live U.S. Census data, then ranks every county on market size, competition and store access.
 
-**Size any consumer segment in New England, and find where to launch first.**
+Live app: https://count-me-in.streamlit.app
 
-🔗 **Live app:** https://count-me-in.streamlit.app
+What it does
+Count – pulls the number of people (or households) in your target segment for every county in a New England state, from the Census American Community Survey.
+Size – turns that segment into TAM, SAM and SOM using your own spending and market-share assumptions.
+Rank – scores each county on year-1 revenue, competitor density and outlet access, with weights you control.
+Features
+Product presets – Chocolate, Coffee, Car or Custom. Each preset fills in realistic spending and reach defaults and counts the right competitor and outlet stores (Census NAICS codes). Custom lets you enter your own codes.
+Person or household view – count individuals by age, or households by householder age and household income.
+6 New England states – MA, CT, ME, NH, RI, VT (Connecticut shown by planning region).
+Year-1 SOM with a ramp – market share grows from a starting share to a target over a chosen number of months, then holds.
+Weighted county ranking with a sorted bar chart and a one-line takeaway.
+Help tooltips on every input, with chocolate vs car examples.
+CSV download of the ranked results.
+Mobile friendly – stacked layout and a "Set assumptions" button on phones.
+How the numbers work
+Metric	Formula
+TAM	segment size × purchases per year × price
+SAM	TAM × coverage % × product fit %
+Year-1 avg share	((start + target) / 2 × ramp months + target × (12 − ramp months)) / 12
+SOM	SAM × year-1 avg share
+Score	weighted mix of min-max scaled SOM, competitors per 1,000 people (lower is better) and outlets per 1,000 people
+Sanity check: for new cars in Connecticut (ages 25–44, 0.06 purchases/person/yr, $48,000), the app gives a TAM of about $2.6B, in line with a top-down estimate from national sales.
 
-Pick a state, an age group and a product's spending pattern. Count Me In pulls live U.S. Census data, sizes the market county by county, and ranks where a new product has the best shot.
-
-## Why I built it
-Working through a market-entry question for Go Taxi (Kathmandu to Pokhara) taught me that "is this market big enough?" usually gets answered with guesswork. This app turns that question into data and a few sliders.
-
-## How the numbers work
-| Metric | Formula |
-|---|---|
-| **TAM** (Total Addressable Market) | people in segment × purchases per year × price |
-| **SAM** (Serviceable Available Market) | TAM × coverage % × product fit % |
-| **SOM** (Serviceable Obtainable Market) | SAM × average year-1 market share (linear ramp from start to target share) |
-
-**County score (0–100):** weighted mix of SOM, low competition (stores per 1,000 people) and outlet access (grocery stores per 1,000 people), each min-max scaled. Weights are adjustable.
-
-## Data sources
-- **Population by age:** U.S. Census Bureau, American Community Survey 5-year (2023), table B01001
-- **Competitors & outlets:** U.S. Census Bureau, County Business Patterns (2022), NAICS 445292 (confectionery stores) and 4451 (grocery stores)
-
-## Limitations
-- The Census suppresses store counts in some counties for privacy. These show as 0, which can make competition look lower than it is.
-- Spending, coverage, fit and share are user assumptions, not measured data.
-- Competitor and outlet codes are set up for a snack/confectionery example.
-
-## Built with
+Data sources
+U.S. Census Bureau, American Community Survey 5-year 2023 – B01003 (population), B01001 (sex by age), B19037 (householder age by household income)
+U.S. Census Bureau, County Business Patterns 2022 – establishment counts by NAICS code
+Limitations
+Spending, coverage, fit and share are user assumptions, not measured data.
+The Census hides store counts in some small counties for privacy; those show as 0 and can flatter a county's competition score.
+Purchases per year don't change with price (no price elasticity yet).
+In household mode, "18–24" means householders under 25.
+Built with
 Python · Streamlit · pandas · Altair · Census API
 
-## Run it locally
-```
+Run it locally
+git clone https://github.com/NirajanR/count-me-in.git
+cd count-me-in
 pip install -r requirements.txt
+Add a free Census API key to .streamlit/secrets.toml:
+
+CENSUS_API_KEY = "your-key-here"
+Then run:
+
 streamlit run app.py
-```
-Add your free Census API key to `.streamlit/secrets.toml` as `CENSUS_API_KEY = "your-key"`.
+Built by Nirajan as a market-entry analytics project.
+

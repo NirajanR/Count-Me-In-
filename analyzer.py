@@ -6,7 +6,7 @@ import streamlit.components.v1 as components
 st.page_link("home.py", label="Back to Home", icon="🏠")
 st.markdown("""
 <style>
-[data-testid="stMainBlockContainer"] {max-width: 1200px; padding-top: 3rem;}
+[data-testid="stMainBlockContainer"] {max-width: 1200px; padding-top: 5.5rem;}
 .page-head {
   background: linear-gradient(120deg, #0B2545, #1F4E79);
   border-radius: 18px; padding: 34px 40px; margin-bottom: 24px;
@@ -220,4 +220,5 @@ chart = alt.Chart(df).mark_bar().encode(
     color=alt.Color("Score", scale=alt.Scale(scheme="blues"), legend=None),
 )
 st.altair_chart(chart, width="stretch")
+
  

@@ -73,7 +73,22 @@ income_bands = {
 states = {"Massachusetts": "25", "Connecticut": "09", "Maine": "23",
           "New Hampshire": "33", "Rhode Island": "44", "Vermont": "50"}
  
+# Product presets: default inputs + which store types count as competitors / outlets (Census NAICS codes)
+presets = {
+    "Chocolate": {"person": 52.0, "household": 120.0, "price": 2.0, "coverage": 80, "fit": 90,
+                  "comp": "445292", "comp_name": "candy stores", "out": "4451", "out_name": "grocery stores"},
+    "Coffee":    {"person": 200.0, "household": 400.0, "price": 4.0, "coverage": 70, "fit": 60,
+                  "comp": "722515", "comp_name": "coffee and snack shops", "out": "4451", "out_name": "grocery stores"},
+    "Car":       {"person": 0.06, "household": 0.13, "price": 48000.0, "coverage": 30, "fit": 40,
+                  "comp": "441110", "comp_name": "new car dealers", "out": "4413", "out_name": "auto parts stores"},
+    "Custom":    {"person": 1.0, "household": 2.0, "price": 10.0, "coverage": 60, "fit": 70,
+                  "comp": "445292", "comp_name": "competitor stores", "out": "4451", "out_name": "outlet stores"},
+}
+ 
 st.sidebar.header("1. Market")
+product = st.sidebar.selectbox("Product", list(presets.keys()),
+    help="Pick a product to pre-fill sensible spending and reach numbers, and to count the right competitor and outlet stores. You can still change every number. Custom lets you type your own Census NAICS store codes.")
+pre = presets[product]
 state = st.sidebar.selectbox("State", list(states.keys()),
     help="The New England state to analyze. Results are shown county by county (planning regions in Connecticut).")
 fips = states[state]
@@ -86,15 +101,16 @@ if unit == "Household":
         help="Yearly income of the whole household. Chocolate: All incomes. New car: $100k+ households buy most new cars. (For households, 18-24 means head of household under 25.)")
  
 st.sidebar.header("2. Spending")
-purchases = st.sidebar.number_input(f"Purchases per {unit.lower()} per year", min_value=0.0, value=52.0,
+purchases = st.sidebar.number_input(f"Purchases per {unit.lower()} per year", min_value=0.0,
+    value=pre[unit.lower()], format="%.2f", key=f"purchases_{product}_{unit}",
     help="How often one person or household buys. Chocolate bar: ~52 per person. New car: ~0.06 per person, or ~0.13 per household.")
-price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=2.0,
+price = st.sidebar.number_input("Price per purchase ($)", min_value=0.0, value=pre["price"], key=f"price_{product}",
     help="Average price paid each time. Chocolate bar: ~$2. Coffee: ~$4. New car: ~$48,000. Used car: ~$26,000.")
  
 st.sidebar.header("3. Reach")
-coverage = st.sidebar.slider("Coverage (%)", 0, 100, 60,
+coverage = st.sidebar.slider("Coverage (%)", 0, 100, pre["coverage"], key=f"coverage_{product}",
     help="Share of the segment you can actually reach through stores, delivery or dealers. Chocolate: ~80%, sold almost everywhere. Car: ~30%, buyers need a dealer nearby.")
-fit = st.sidebar.slider("Product fit (%)", 0, 100, 70,
+fit = st.sidebar.slider("Product fit (%)", 0, 100, pre["fit"], key=f"fit_{product}",
     help="Share of the reachable segment who would realistically buy this kind of product. Chocolate: ~90%, almost everyone eats it. Car: ~40%, many already own one or don't drive.")
  
 st.sidebar.header("4. Market share")
@@ -114,6 +130,14 @@ w_out = st.sidebar.slider("Weight: outlet access", 0, 100, 25,
     help="How much more stores per 1,000 people counts. Higher = favour counties where your product is easy to stock.")
 min_segment = st.sidebar.number_input(f"Minimum {unit.lower()}s in segment", min_value=0, value=10000, step=1000,
     help="Counties with fewer than this are dropped, so tiny counties don't top the ranking on per-person numbers alone.")
+ 
+comp_code, out_code = pre["comp"], pre["out"]
+comp_name, out_name = pre["comp_name"], pre["out_name"]
+if product == "Custom":
+    comp_code = st.sidebar.text_input("Competitor NAICS code", pre["comp"],
+        help="Census industry code for stores that compete with you. Look codes up at census.gov/naics. Example: 722515 = coffee shops.")
+    out_code = st.sidebar.text_input("Outlet NAICS code", pre["out"],
+        help="Census industry code for stores where your product is sold. Example: 4451 = grocery stores.")
  
 if st.sidebar.button("Run analysis", type="primary", width="stretch",
     help="Calculates results using your current settings. After the first run, changes update automatically."):
@@ -170,13 +194,15 @@ status.update(label="Checking competitors and stores...")
 def get_estab(naics):
     p = {"get": "ESTAB", "for": "county:*", "in": f"state:{fips}", "NAICS2017": naics, "key": key}
     r = requests.get("https://api.census.gov/data/2022/cbp", params=p)
+    if r.status_code != 200 or not r.text.strip():
+        return pd.DataFrame({"county": [], "ESTAB": []})
     d = r.json()
     out = pd.DataFrame(d[1:], columns=d[0])
     out["ESTAB"] = out["ESTAB"].astype(int)
     return out[["county", "ESTAB"]]
  
-comp = get_estab("445292").rename(columns={"ESTAB": "Competitors"})
-outlets = get_estab("4451").rename(columns={"ESTAB": "Outlets"})
+comp = get_estab(comp_code).rename(columns={"ESTAB": "Competitors"})
+outlets = get_estab(out_code).rename(columns={"ESTAB": "Outlets"})
 df = df.merge(comp, on="county", how="left")
 df = df.merge(outlets, on="county", how="left")
 df["Competitors"] = df["Competitors"].fillna(0).astype(int)
@@ -209,7 +235,7 @@ cols = ["County", "Score", "Population", seg_label, "TAM ($)", "SAM ($)", "SOM (
 config = {c: st.column_config.NumberColumn(format="localized") for c in cols[1:]}
 config["County"] = st.column_config.TextColumn(width="medium")
 st.dataframe(df[cols].round(0), hide_index=True, column_config=config)
-st.caption("Competitors = candy stores (NAICS 445292), outlets = grocery stores (NAICS 4451), from Census County Business Patterns 2022. "
+st.caption(f"Competitors = {comp_name} (NAICS {comp_code}), outlets = {out_name} (NAICS {out_code}), from Census County Business Patterns 2022. "
            "The Census hides store counts in some counties for privacy, and those show as 0.")
 st.download_button("⬇️ Download results (CSV)", df[cols].round(0).to_csv(index=False),
                    file_name=f"count_me_in_{state.lower().replace(' ', '_')}.csv", mime="text/csv")
@@ -220,5 +246,4 @@ chart = alt.Chart(df).mark_bar().encode(
     color=alt.Color("Score", scale=alt.Scale(scheme="blues"), legend=None),
 )
 st.altair_chart(chart, width="stretch")
-
  
